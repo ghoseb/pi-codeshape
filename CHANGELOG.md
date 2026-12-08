@@ -8,3 +8,7 @@ Generated from the git history by [git-cliff](https://git-cliff.org).
 ### Features
 
 - Initial pi-codeshape extension
+
+### Build
+
+- **release:** Prepare npm publishing and release script
