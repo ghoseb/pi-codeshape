@@ -5,30 +5,47 @@
   "keywords": [
     "codeshape",
     "markdown",
+    "pi-coding-agent",
     "pi-package",
     "typography"
   ],
+  "homepage": "https://github.com/ghoseb/pi-codeshape#readme",
+  "bugs": {
+    "url": "https://github.com/ghoseb/pi-codeshape/issues"
+  },
   "license": "MIT",
+  "author": "Baishampayan Ghose <b.ghose@gmail.com>",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ghoseb/pi-codeshape.git"
+  },
   "files": [
     "src",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md"
   ],
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "scripts": {
-    "typecheck": "tsc --noEmit",
-    "lint": "oxlint .",
+    "check": "pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm test",
     "fmt": "oxfmt .",
     "fmt:check": "oxfmt --check .",
+    "lint": "oxlint .",
+    "prepublishOnly": "pnpm check",
+    "release": "node scripts/release.ts",
     "test": "vitest run",
     "test:watch": "vitest",
-    "check": "pnpm fmt:check && pnpm lint && pnpm typecheck && pnpm test"
+    "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
     "@cloudflare/oxlint-config": "^0.2.0",
     "@earendil-works/pi-coding-agent": "*",
     "@earendil-works/pi-tui": "*",
     "@types/node": "^26.6.11",
+    "git-cliff": "^2.14.2",
     "oxfmt": "^0.81.0",
     "oxlint": "^1.96.0",
     "tsrs": "7.1.0-rc.1",
@@ -39,12 +56,8 @@
     "@earendil-works/pi-coding-agent": "*",
     "@earendil-works/pi-tui": "*"
   },
-  "devEngines": {
-    "packageManager": {
-      "name": "pnpm",
-      "version": "12.26.0",
-      "onFail": "download"
-    }
+  "engines": {
+    "node": ">=22.6.0"
   },
   "packageManager": "pnpm@12.26.0",
   "pi": {
