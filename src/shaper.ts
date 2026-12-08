@@ -113,7 +113,15 @@ export function tokenizeProse(text: string): Array<ProseToken> {
 }
 
 function isClosingAscii(code: number): boolean {
-  return code === 34 || code === 39 || code === 41 || code === 93;
+  return (
+    code === 34 ||
+    code === 39 ||
+    code === 41 ||
+    code === 93 ||
+    code === 42 ||
+    code === 95 ||
+    code === 126
+  );
 }
 
 function endsWithSentencePunctuation(word: string): boolean {
@@ -142,6 +150,9 @@ function startsSentenceToken(word: string): boolean {
       code === 39 ||
       code === 40 ||
       code === 91 ||
+      code === 42 ||
+      code === 95 ||
+      code === 126 ||
       code === 0x20_1c ||
       code === 0x20_18
     ) {
@@ -228,16 +239,21 @@ interface Span {
   readonly end: number;
 }
 
+function isInlineDelimCode(code: number): boolean {
+  return code === 42 || code === 95 || code === 126;
+}
+
 function isTrailingPunctuationCode(code: number): boolean {
   return code === 46 || code === 44 || code === 59 || code === 58 || code === 33 || code === 63;
 }
 
-function isOnlyTrailingPunctuation(text: string): boolean {
+function isOnlyTrailingPunctuationOrDelim(text: string): boolean {
   if (text.length === 0) {
     return false;
   }
   for (let i = 0; i < text.length; i++) {
-    if (!isTrailingPunctuationCode(text.charCodeAt(i))) {
+    const code = text.charCodeAt(i);
+    if (!isTrailingPunctuationCode(code) && !isInlineDelimCode(code)) {
       return false;
     }
   }
@@ -335,23 +351,53 @@ export function splitParentheticalChunks(sentence: string): Array<SentenceChunk>
       continue;
     }
 
-    const before = trimAsciiSpaces(sentence.slice(last, pair.start));
+    // Keep emphasis delimiters glued directly before `(` on the parenthetical chunk
+    // (e.g. `**(long parenthetical)**`) instead of stranding them on the preceding chunk.
+    let chunkStart = pair.start;
+    let leadDelim = pair.start;
+    while (leadDelim > last && isInlineDelimCode(sentence.charCodeAt(leadDelim - 1))) {
+      leadDelim--;
+    }
+    if (
+      leadDelim < pair.start &&
+      (leadDelim === last || isAsciiWhitespace(sentence.charCodeAt(leadDelim - 1)))
+    ) {
+      chunkStart = leadDelim;
+    }
+
+    const before = trimAsciiSpaces(sentence.slice(last, chunkStart));
     if (before.length > 0) {
       result.push({ text: before, isParenthetical: false });
     }
 
-    let chunkEnd = pair.end;
-    while (chunkEnd < len && isTrailingPunctuationCode(sentence.charCodeAt(chunkEnd))) {
-      chunkEnd++;
+    let punctEnd = pair.end;
+    while (punctEnd < len && isTrailingPunctuationCode(sentence.charCodeAt(punctEnd))) {
+      punctEnd++;
     }
-    result.push({ text: sentence.slice(pair.start, chunkEnd), isParenthetical: true });
+
+    // Also absorb glued closing emphasis delimiters + trailing punctuation after `)`
+    // (e.g. `(detail):**` or `(detail)**:`) when they end at whitespace or end-of-sentence.
+    let gluedEnd = punctEnd;
+    while (
+      gluedEnd < len &&
+      (isTrailingPunctuationCode(sentence.charCodeAt(gluedEnd)) ||
+        isInlineDelimCode(sentence.charCodeAt(gluedEnd)))
+    ) {
+      gluedEnd++;
+    }
+    const chunkEnd =
+      gluedEnd > punctEnd && (gluedEnd === len || isAsciiWhitespace(sentence.charCodeAt(gluedEnd)))
+        ? gluedEnd
+        : punctEnd;
+
+    result.push({ text: sentence.slice(chunkStart, chunkEnd), isParenthetical: true });
     last = chunkEnd;
   }
 
   const tail = trimAsciiSpaces(sentence.slice(last));
   if (tail.length > 0) {
     const prev = result.at(-1);
-    if (prev !== undefined && isOnlyTrailingPunctuation(tail)) {
+    if (prev !== undefined && isOnlyTrailingPunctuationOrDelim(tail)) {
       prev.text = `${prev.text}${tail}`;
     } else {
       result.push({ text: tail, isParenthetical: false });

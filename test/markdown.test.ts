@@ -274,4 +274,30 @@ describe("transformMarkdown + Pi Markdown integration", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it("renders bold headings with parentheticals cleanly through Pi Markdown without stray ***", () => {
+    const cases = [
+      "**Fix — Live DM Thread Mirror (1 Slack DM thread per Board thread):**",
+      "**Fix — Live DM Thread Mirror (1 Slack DM thread per Board thread)**:",
+      "Fix — **(1 Slack DM thread per Board thread)** and more details here.",
+      "**(1 Slack DM thread per Board thread):**",
+      "***Fix — Live DM Thread Mirror (1 Slack DM thread per Board thread):***",
+      "__Fix — Live DM Thread Mirror (1 Slack DM thread per Board thread):__",
+      "~~Fix — Live DM Thread Mirror (1 Slack DM thread per Board thread):~~",
+    ];
+
+    for (const md of cases) {
+      const out = transformMarkdown(md, {
+        layout: "codeshape",
+        availableWidth: 80,
+        isStreaming: false,
+      });
+      const rendered = new Markdown(out, 0, 0, TEST_MD_THEME).render(80);
+      const plain = rendered.map((line) => stripTerminalSequences(line).trimEnd()).join("\n");
+      expect(plain).not.toContain("*");
+      expect(plain).not.toContain("__");
+      expect(plain).not.toContain("~~");
+      expect(plain).toContain("(1 Slack DM thread per Board thread)");
+    }
+  });
 });

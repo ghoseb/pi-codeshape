@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { balanceInlineBodies } from "../src/inline-balance.js";
 import { renderedProseWidth } from "../src/inline.js";
 import {
   shapeProseParagraph,
@@ -162,5 +163,46 @@ describe("shaper", () => {
     for (const row of rows) {
       expect(row.indentCols).toBeGreaterThanOrEqual(0);
     }
+  });
+
+  it("keeps closing and leading emphasis delimiters attached to parenthetical chunks", () => {
+    const trailingBold = splitParentheticalChunks(
+      "**Fix — Live DM Thread Mirror (1 Slack DM thread per Board thread):**",
+    );
+    expect(trailingBold).toEqual([
+      { text: "**Fix — Live DM Thread Mirror", isParenthetical: false },
+      { text: "(1 Slack DM thread per Board thread):**", isParenthetical: true },
+    ]);
+
+    const wrappedParen = splitParentheticalChunks(
+      "Fix — **(1 Slack DM thread per Board thread)** and more details here.",
+    );
+    expect(wrappedParen).toEqual([
+      { text: "Fix —", isParenthetical: false },
+      { text: "**(1 Slack DM thread per Board thread)**", isParenthetical: true },
+      { text: "and more details here.", isParenthetical: false },
+    ]);
+
+    const onlyWrappedParen = splitParentheticalChunks("**(1 Slack DM thread per Board thread):**");
+    expect(onlyWrappedParen).toEqual([
+      { text: "**(1 Slack DM thread per Board thread):**", isParenthetical: true },
+    ]);
+  });
+
+  it("balances multi-row emphasis without slicing ** into * or emitting stray delimiters", () => {
+    expect(
+      balanceInlineBodies([
+        "**Fix —",
+        "Live DM Thread Mirror",
+        "(1 Slack DM thread per Board thread):**",
+      ]),
+    ).toEqual([
+      "**Fix —**",
+      "**Live DM Thread Mirror**",
+      "**(1 Slack DM thread per Board thread):**",
+    ]);
+
+    expect(balanceInlineBodies(["**Hello", "**"])).toEqual(["**Hello**", ""]);
+    expect(balanceInlineBodies(["**Hello", "**, and more"])).toEqual(["**Hello**", ", and more"]);
   });
 });

@@ -115,12 +115,12 @@ function formatShapedRows(
 
   const balanced = balanceInlineBodies(rows.map((r) => r.text));
   const colorize = usesSemanticColors(layout);
-  const formatted: Array<string> = new Array<string>(rows.length);
+  const formatted: Array<string> = [];
 
   for (let i = 0; i < rows.length; i++) {
     const row = rows[i];
     const body = balanced[i] ?? "";
-    if (row === undefined) {
+    if (row === undefined || body.length === 0) {
       continue;
     }
 
@@ -128,8 +128,8 @@ function formatShapedRows(
       ? highlightProseLine(body, row.sentenceStart, palette, row.kind)
       : body;
     const clauseIndent = row.indentCols > 0 ? NBSP.repeat(row.indentCols) : "";
-    const linePrefix = i === 0 ? "" : continuationPrefix;
-    formatted[i] = `${linePrefix}${clauseIndent}${styledBody}`;
+    const linePrefix = formatted.length === 0 ? "" : continuationPrefix;
+    formatted.push(`${linePrefix}${clauseIndent}${styledBody}`);
   }
 
   return formatted.join("  \n");

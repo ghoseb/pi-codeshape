@@ -426,11 +426,15 @@ function matchDelimitedSpan(
   if (!text.startsWith(delim, start)) {
     return null;
   }
+  const delimChar = delim.charCodeAt(0);
+  if (start > 0 && text.charCodeAt(start - 1) === delimChar) {
+    return null;
+  }
   const innerStart = start + delim.length;
   if (innerStart >= text.length || isAsciiWhitespace(text.charCodeAt(innerStart))) {
     return null;
   }
-  if (delim.length === 1 && text.charCodeAt(innerStart) === delim.charCodeAt(0)) {
+  if (text.charCodeAt(innerStart) === delimChar) {
     return null;
   }
 
@@ -445,14 +449,18 @@ function matchDelimitedSpan(
       continue;
     }
     if (text.startsWith(delim, scan)) {
-      if (scan === innerStart || isAsciiWhitespace(text.charCodeAt(scan - 1))) {
+      const afterClose = scan + delim.length;
+      const extendedRun =
+        (scan > innerStart && text.charCodeAt(scan - 1) === delimChar) ||
+        (afterClose < text.length && text.charCodeAt(afterClose) === delimChar);
+      if (scan === innerStart || isAsciiWhitespace(text.charCodeAt(scan - 1)) || extendedRun) {
         scan++;
         continue;
       }
       return {
         innerStart,
         innerEnd: scan,
-        nextIndex: scan + delim.length,
+        nextIndex: afterClose,
       };
     }
     scan++;

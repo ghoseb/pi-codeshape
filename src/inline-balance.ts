@@ -19,11 +19,15 @@ function isOpeningDelimAt(body: string, idx: number, delim: string): boolean {
   if (!body.startsWith(delim, idx)) {
     return false;
   }
+  const delimChar = delim.charCodeAt(0);
+  if (idx > 0 && body.charCodeAt(idx - 1) === delimChar) {
+    return false;
+  }
   const after = idx + delim.length;
   if (after >= body.length || isAsciiWhitespace(body.charCodeAt(after))) {
     return false;
   }
-  if (delim.length === 1 && body.charCodeAt(after) === delim.charCodeAt(0)) {
+  if (body.charCodeAt(after) === delimChar) {
     return false;
   }
   if (isUnderscoreDelim(delim) && idx > 0 && isCodeIdentChar(body.charCodeAt(idx - 1))) {
@@ -32,14 +36,33 @@ function isOpeningDelimAt(body: string, idx: number, delim: string): boolean {
   return true;
 }
 
-function isClosingDelimAt(body: string, idx: number, delim: string): boolean {
-  if (idx === 0 || !body.startsWith(delim, idx)) {
+function isClosingDelimAt(
+  body: string,
+  idx: number,
+  delim: string,
+  allowAtStart: boolean,
+): boolean {
+  if (!body.startsWith(delim, idx)) {
     return false;
   }
-  if (isAsciiWhitespace(body.charCodeAt(idx - 1))) {
+  const delimChar = delim.charCodeAt(0);
+  if (idx > 0 && body.charCodeAt(idx - 1) === delimChar) {
     return false;
   }
   const after = idx + delim.length;
+  if (after < body.length && body.charCodeAt(after) === delimChar) {
+    return false;
+  }
+  if (idx === 0) {
+    if (!allowAtStart) {
+      return false;
+    }
+    if (after < body.length && isCodeIdentChar(body.charCodeAt(after))) {
+      return false;
+    }
+  } else if (isAsciiWhitespace(body.charCodeAt(idx - 1))) {
+    return false;
+  }
   if (isUnderscoreDelim(delim) && after < body.length && isCodeIdentChar(body.charCodeAt(after))) {
     return false;
   }
@@ -110,7 +133,7 @@ function hasClosingDelimInLaterBodies(
         idx = sameLine.nextIndex;
         continue;
       }
-      if (isClosingDelimAt(body, idx, delim)) {
+      if (isClosingDelimAt(body, idx, delim, true)) {
         return true;
       }
       idx++;
@@ -133,8 +156,8 @@ export function balanceInlineBodies(bodies: ReadonlyArray<string>): Array<string
   let openDelim: string | null = null;
 
   for (let r = 0; r < bodies.length; r++) {
-    const body = bodies[r] ?? "";
-    const hadOpen = openDelim;
+    let body = bodies[r] ?? "";
+    let hadOpen = openDelim;
 
     let idx = 0;
     while (idx < body.length) {
@@ -144,7 +167,16 @@ export function balanceInlineBodies(bodies: ReadonlyArray<string>): Array<string
         continue;
       }
       if (openDelim !== null) {
-        if (isClosingDelimAt(body, idx, openDelim)) {
+        if (isClosingDelimAt(body, idx, openDelim, true)) {
+          if (idx === 0 && hadOpen === openDelim) {
+            // Closing delimiter landed at column 0 of a continuation row:
+            // the previous row already closed the span, so drop the redundant
+            // leading delimiter instead of emitting empty emphasis (`****`).
+            body = body.slice(openDelim.length);
+            hadOpen = null;
+            openDelim = null;
+            continue;
+          }
           idx += openDelim.length;
           openDelim = null;
           continue;
