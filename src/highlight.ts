@@ -280,6 +280,10 @@ function classifyWordColor(
   return "";
 }
 
+function isInlineDelimCode(code: number): boolean {
+  return code === 42 || code === 95 || code === 126;
+}
+
 function isMutedPunctuation(code: number): boolean {
   return (
     code === 46 || // .
@@ -293,6 +297,21 @@ function isMutedPunctuation(code: number): boolean {
     code === 0x20_14 || // —
     code === 0x20_13 || // –
     code === 0x20_26 // …
+  );
+}
+
+function isFlankingBoundaryCode(code: number): boolean {
+  return (
+    isAsciiWhitespace(code) ||
+    isMutedPunctuation(code) ||
+    code === 34 || // "
+    code === 39 || // '
+    code === 91 || // [
+    code === 93 || // ]
+    code === 123 || // {
+    code === 125 || // }
+    code === 45 || // -
+    code === 47 // /
   );
 }
 
@@ -444,7 +463,9 @@ export function highlightProseLine(
     }
 
     if (mutedMode) {
-      // Muted parenthetical run up to next special Markdown delimiter
+      // Muted parenthetical run up to next special Markdown delimiter.
+      // Keep whitespace/punctuation immediately touching `*`, `_`, or `~` outside
+      // ANSI escape sequences so CommonMark left/right-flanking emphasis rules stay intact.
       const start = index;
       index++;
       while (index < len) {
@@ -465,7 +486,30 @@ export function highlightProseLine(
         }
         index++;
       }
-      out += wrapFg(palette.muted, palette.restoreFg, text.slice(start, index));
+
+      let leadEnd = start;
+      if (start > 0 && isInlineDelimCode(text.charCodeAt(start - 1))) {
+        while (leadEnd < index && isFlankingBoundaryCode(text.charCodeAt(leadEnd))) {
+          leadEnd++;
+        }
+      }
+
+      let trailStart = index;
+      if (index < len && isInlineDelimCode(text.charCodeAt(index))) {
+        while (trailStart > leadEnd && isFlankingBoundaryCode(text.charCodeAt(trailStart - 1))) {
+          trailStart--;
+        }
+      }
+
+      if (leadEnd > start) {
+        out += text.slice(start, leadEnd);
+      }
+      if (trailStart > leadEnd) {
+        out += wrapFg(palette.muted, palette.restoreFg, text.slice(leadEnd, trailStart));
+      }
+      if (index > trailStart) {
+        out += text.slice(trailStart, index);
+      }
       firstWord = false;
       continue;
     }
@@ -506,9 +550,14 @@ export function highlightProseLine(
       continue;
     }
 
-    // Muted prose punctuation
+    // Muted prose punctuation (leave unwrapped when immediately adjacent to
+    // emphasis delimiters so ANSI escapes never break CommonMark flanking rules)
     if (isMutedPunctuation(code)) {
-      out += wrapFg(palette.muted, palette.restoreFg, text.charAt(index));
+      const touchesDelim =
+        (index > 0 && isInlineDelimCode(text.charCodeAt(index - 1))) ||
+        (index + 1 < len && isInlineDelimCode(text.charCodeAt(index + 1)));
+      const ch = text.charAt(index);
+      out += touchesDelim ? ch : wrapFg(palette.muted, palette.restoreFg, ch);
       index++;
       continue;
     }

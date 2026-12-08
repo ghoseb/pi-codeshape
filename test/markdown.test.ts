@@ -300,4 +300,27 @@ describe("transformMarkdown + Pi Markdown integration", () => {
       expect(plain).toContain("(1 Slack DM thread per Board thread)");
     }
   });
+
+  it("keeps CommonMark emphasis flanking intact when bold code spans touch punctuation or parentheticals", () => {
+    const md = [
+      "### Fixes",
+      "",
+      "- **`src/shaper.ts`**: Keep glued leading/trailing emphasis delimiters attached to parenthetical chunks.",
+      "- **`src/inline-balance.ts`**: Enforce exact delimiter run length (see **`isOpeningDelimAt`** and _helper_ utilities).",
+      "- **`test/shaper.test.ts` & `test/markdown.test.ts`**: Added unit tests (**`foo`**).",
+    ].join("\n");
+
+    const out = transformMarkdown(md, {
+      layout: "codeshape",
+      availableWidth: 80,
+      isStreaming: false,
+    });
+    const rendered = new Markdown(out, 0, 0, TEST_MD_THEME).render(80);
+    const plain = rendered.map((line) => stripTerminalSequences(line).trimEnd()).join("\n");
+    expect(plain).not.toContain("**");
+    expect(plain).not.toContain("_helper_");
+    expect(plain).toContain("src/shaper.ts:");
+    expect(plain).toContain("isOpeningDelimAt");
+    expect(plain).toContain("(foo).");
+  });
 });
